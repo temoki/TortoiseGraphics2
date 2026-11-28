@@ -49,6 +49,7 @@ body:
         - TortoiseCore
         - TortoiseUI
         - TortoiseSVG
+        - TortoiseGCode
         - Not sure
     validations:
       required: true

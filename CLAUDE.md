@@ -25,11 +25,12 @@ Tortoise API → [TortoiseCommand] → CommandPlayer.play() → [PlaybackFrame]
                                                                ↓
                                                TortoiseUI  (animation)
                                                TortoiseSVG (SVG string)
+                                               TortoiseGCode (pen plotter G-code)
 ```
 
-**Module dependency rule:** `TortoiseCore` has no platform dependencies (Foundation only). `TortoiseUI` and `TortoiseSVG` both depend on `TortoiseCore` and never on each other.
+**Module dependency rule:** `TortoiseCore` has no platform dependencies (Foundation only). `TortoiseUI`, `TortoiseSVG` and `TortoiseGCode` all depend on `TortoiseCore` and never on each other.
 
-**Linux support:** `TortoiseCore` and `TortoiseSVG` build and pass all tests on Linux — do not introduce Apple-only APIs into them (the CI `linux` job enforces this). `Package.swift` omits the SwiftUI-based `TortoiseUI` product and targets on Linux via `#if !os(Linux)` (a manifest `#if os()` evaluates on the build host), so plain `swift build` / `swift test` work there.
+**Linux support:** `TortoiseCore`, `TortoiseSVG` and `TortoiseGCode` build and pass all tests on Linux — do not introduce Apple-only APIs into them (the CI `linux` job enforces this). `Package.swift` omits the SwiftUI-based `TortoiseUI` product and targets on Linux via `#if !os(Linux)` (a manifest `#if os()` evaluates on the build host), so plain `swift build` / `swift test` work there.
 
 **Examples target layout is load-bearing (#31).** The gallery drawings live in the `ExamplesGallery` *library* target at `Sources/Examples/Gallery/`, with `ExamplesRunner` (executable, `Sources/Examples/Runner/`) regenerating `docs/examples/*.svg` from the same code. Do not fold the drawings back into the executable or move them out of `Sources/`: Xcode refuses to preview executable targets without `ENABLE_DEBUG_DYLIB`, which SwiftPM cannot set, and both targets must stay exposed as products for previews to work. `Gallery.drawings` lists the examples in README order — add new examples there too, or the runner won't emit their SVG.
 
@@ -63,17 +64,20 @@ Tortoise API → [TortoiseCommand] → CommandPlayer.play() → [PlaybackFrame]
 
 **Hand-written `Codable` with a frozen wire format.** `Codable.swift` implements every conformance manually with explicit coding keys — do not replace it with synthesized conformances, and do not rename a key to match a refactored Swift identifier. The JSON format is **frozen for the 2.x series** (documented in `Sources/TortoiseCore/Documentation.docc/CommandSerialization.md`, which must be updated alongside any format change), because command streams are meant to be persisted as app documents and golden files. A command encodes as an object with exactly one key, the command name; decoding rejects zero keys, several keys, or an unknown key, while unknown fields *inside* a payload are ignored so payloads can grow compatibly. Adding a new `TortoiseCommand` case is backward compatible (old data still decodes); changing or removing an existing key is not.
 
-**`@_exported import TortoiseCore` in `TortoiseUI` and `TortoiseSVG`.** Users only write `import TortoiseUI` / `import TortoiseSVG` and still see all Core types. The underscored attribute has no stability guarantee from Swift; if a future toolchain breaks it, the fallback is to drop the re-export and require users to add `import TortoiseCore` themselves — a breaking change to document in the CHANGELOG, not something to work around with tricks.
+**`@_exported import TortoiseCore` in `TortoiseUI`, `TortoiseSVG` and `TortoiseGCode`.** Users only write `import TortoiseUI` / `import TortoiseSVG` / `import TortoiseGCode` and still see all Core types. The underscored attribute has no stability guarantee from Swift; if a future toolchain breaks it, the fallback is to drop the re-export and require users to add `import TortoiseCore` themselves — a breaking change to document in the CHANGELOG, not something to work around with tricks.
 
 **`Color.defaultBackground` is the single source of truth for the initial background (#44).** `Tortoise` starts at it, `CommandPlayer.play`'s `initialBackgroundColor` defaults to it, and `CanvasModel` / `SVGBuilder` use it as their empty-stream fallback. It is white. Renderers must never substitute a fallback of their own: they previously started from `.clear` while `Tortoise.backgroundColor` reported white, so a program that issued no `.backgroundColor` command painted nothing — the tortoise and its own drawing disagreed about the color of the paper. Note that `Tortoise.backgroundColor` is the *current* value, not the initial one, so it must not be threaded in as `initialBackgroundColor`; that would back-date a later background change to frame 0. Transparency is still available, but must be asked for: `tortoise.backgroundColor = .clear`. Both renderers still skip the fill / omit the `<rect>` when `alpha == 0`, which is what makes SwiftUI's `.background()` modifier work.
 
 **`TortoiseSprite` is a TortoiseUI-only concept.** The sprite (built-in triangle or a user `Image`) is chosen through the `\.tortoiseSprite` environment value, like `\.tortoiseViewport` — it is *not* a `TortoiseCommand`, so it never enters the serialized stream and `TortoiseSVG` is unaffected (SVG output has never drawn the tortoise). Both canvas layers read the environment value even though only `AnimationLayer` draws the sprite: `ViewportMode.autoFit`'s edge inset is `TortoiseSprite.halfExtent * tortoiseScaleMax`, and the two layers must derive the identical transform. `halfExtent` is the sprite's half-*diagonal* so the inset holds at every heading. Image sprites are aspect-fitted into `size` (`ctx.resolve` gives the intrinsic size; a `ResolvedImage` is bound to its context, so this cannot be hoisted out of the per-frame draw).
+
+**`TortoiseGCode` plots geometry only, and computes its own bounds.** A plotter holds one pen, so colors, pen widths, the background and fills are deliberately ignored, and fully transparent strokes/dots are skipped (invisible on screen, so not drawn on paper). Dots are a pen tap in place — `size` is ignored. Strokes are plotted in program order (no travel optimization: a child should see their program run on paper), and the pen stays down across segments whose start equals the previous end *after* rounding to the 0.001 mm output precision — continuity is compared on quantized machine points, not raw doubles. Fitting does **not** use `DrawingBounds.compute(from:)`: that includes fills and bounds arcs by their full circle, which would leave unused paper; `TortoiseGCode` bounds only plotted geometry and bounds arcs exactly (endpoints plus each 90° extreme the sweep crosses). With `paper: nil` (the default) the scale is exactly 1 unit = 1 mm and the paper is the drawing plus `margin` on every side; with a paper, the drawing is scaled up or down to fill it. Travel uses `G1 F<travel>` rather than `G0`, and the `F` word is restated after every pen-up/down block because those lines are user-supplied and may change the modal feed rate. The `.servo` preset writes `G4 P<seconds>` — GRBL's unit; Marlin reads `P` as milliseconds, which is why there is no Marlin preset (Marlin users pass raw `M280` lines).
 
 ## Coordinate System
 
 - **Tortoise space**: center origin, Y-up, heading 0 = north, clockwise positive. Arc angles: 0 = east, CCW positive (standard math).
 - **SVG / screen space**: top-left origin, Y-down.
 - **Transform** (tortoise → SVG): `svg_x = w/2 + tortoise_x`, `svg_y = h/2 - tortoise_y`
+- **G-code / machine space**: millimetres, origin at the paper's bottom-left (`paperOrigin`), Y-up — the same orientation as tortoise space, so a positive (CCW) arc sweep is `G3` and a negative one `G2`.
 - **Arc sweep-flag in SVG**: tortoise CCW (positive sweep) = CW in SVG (Y-flipped) = `sweep-flag 1`.
 
 ## Instant Mode
@@ -82,18 +86,19 @@ Tortoise API → [TortoiseCommand] → CommandPlayer.play() → [PlaybackFrame]
 
 ## Testing
 
-Tests live in `Tests/TortoiseCoreTests/`, `Tests/TortoiseSVGTests/`, and `Tests/TortoiseUITests/`. Tests use swift-testing (`@Suite`, `@Test`, `#expect`). `Tortoise` is `@MainActor` so test suites that use it are marked `@MainActor`.
+Tests live in `Tests/TortoiseCoreTests/`, `Tests/TortoiseSVGTests/`, `Tests/TortoiseGCodeTests/`, and `Tests/TortoiseUITests/`. Tests use swift-testing (`@Suite`, `@Test`, `#expect`). `Tortoise` is `@MainActor` so test suites that use it are marked `@MainActor`.
 
 `CodableTests.swift` pins the JSON wire format with literal expected strings — a failure there means the persisted format changed, which is a breaking change, not a test to re-baseline.
 
 SVG tests avoid raw string literals (`#"..."#`) when the expected string contains `"#` (e.g. hex colors) — use regular strings with escaped quotes instead: `"fill=\"#ff0000\""`.
 
-**Drawing-scenario golden tests.** `Tests/TortoiseTestSupport/` (a non-product target) defines `DrawingScenario.all` — feature-grouped tortoise programs that together cover every `TortoiseCommand` case. Both renderers are verified against the same scenarios via pointfreeco/swift-snapshot-testing:
+**Drawing-scenario golden tests.** `Tests/TortoiseTestSupport/` (a non-product target) defines `DrawingScenario.all` — feature-grouped tortoise programs that together cover every `TortoiseCommand` case. All three renderers are verified against the same scenarios via pointfreeco/swift-snapshot-testing:
 
 - `TortoiseSVGTests/DrawingScenarioSVGTests` compares full SVG strings against goldens in `Tests/TortoiseSVGTests/__Snapshots__/`.
+- `TortoiseGCodeTests/DrawingScenarioGCodeTests` compares full G-code strings (default `GCodeOptions`, i.e. actual size) against goldens in `Tests/TortoiseGCodeTests/__Snapshots__/`.
 - `TortoiseUITests/DrawingScenarioCanvasTests` (macOS-only, `#if os(macOS)`) renders `TortoiseCanvas` via `ImageRenderer` (`scale = 2`, instant mode forced by prepending `speed = 0`) and compares PNGs in `Tests/TortoiseUITests/__Snapshots__/` with `.canvasGolden` (`precision: 0.995, perceptualPrecision: 0.98`, defined in `CanvasGoldenSnapshotting.swift`) to absorb OS-level antialiasing drift. `perceptualPrecision` requires **swift-snapshot-testing 1.19.6 or newer**, which is why `Package.swift` floors the dependency there rather than at the version SwiftPM would otherwise pick: through 1.19.5 the perceptual path passed a bare `CGRect` to `CIAreaAverage`, which Core Image on macOS 27 rejected with an uncaught exception that killed the whole test process (#49, fixed upstream in pointfreeco/swift-snapshot-testing#1120). That path is only reached when bytes differ, so a byte-identical run never exercises it — don't read a green local suite as proof the floor can be lowered.
 
-After intentionally changing scenario programs or renderer output, re-record **both** golden sets in the same commit and visually inspect them:
+After intentionally changing scenario programs or renderer output, re-record **all** golden sets in the same commit and visually inspect them:
 
 ```bash
 SNAPSHOT_TESTING_RECORD=all swift test --filter DrawingScenario

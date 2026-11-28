@@ -4,12 +4,17 @@ import PackageDescription
 var products: [Product] = [
     .library(name: "TortoiseCore", targets: ["TortoiseCore"]),
     .library(name: "TortoiseSVG", targets: ["TortoiseSVG"]),
+    .library(name: "TortoiseGCode", targets: ["TortoiseGCode"]),
 ]
 
 var targets: [Target] = [
     .target(name: "TortoiseCore"),
     .target(
         name: "TortoiseSVG",
+        dependencies: ["TortoiseCore"]
+    ),
+    .target(
+        name: "TortoiseGCode",
         dependencies: ["TortoiseCore"]
     ),
     .target(
@@ -25,6 +30,14 @@ var targets: [Target] = [
         name: "TortoiseSVGTests",
         dependencies: [
             "TortoiseSVG",
+            "TortoiseTestSupport",
+            .product(name: "SnapshotTesting", package: "swift-snapshot-testing"),
+        ]
+    ),
+    .testTarget(
+        name: "TortoiseGCodeTests",
+        dependencies: [
+            "TortoiseGCode",
             "TortoiseTestSupport",
             .product(name: "SnapshotTesting", package: "swift-snapshot-testing"),
         ]

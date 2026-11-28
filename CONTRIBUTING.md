@@ -44,33 +44,34 @@ functions that replay the same stream via `CommandPlayer.play()`.
 
 - `TortoiseCore` must stay free of platform dependencies (Foundation and
   Observation only — no SwiftUI, no CoreGraphics).
-- `TortoiseUI` and `TortoiseSVG` both depend on `TortoiseCore` and never on
-  each other.
+- `TortoiseUI`, `TortoiseSVG` and `TortoiseGCode` all depend on `TortoiseCore`
+  and never on each other.
 - Key design decisions (main-actor rules, sub-frame animation, fill ordering,
   and more) are documented in [CLAUDE.md](CLAUDE.md) — a useful read for human
   contributors too, not just AI assistants.
 
 ## Golden snapshot tests
 
-Both renderers are verified against the same drawing scenarios
+All three renderers are verified against the same drawing scenarios
 (`Tests/TortoiseTestSupport/DrawingScenarios.swift`), which together cover
 every `TortoiseCommand` case:
 
 - **SVG strings** — `Tests/TortoiseSVGTests/__Snapshots__/`
+- **G-code strings** — `Tests/TortoiseGCodeTests/__Snapshots__/`
 - **Canvas PNGs** (macOS-only) — `Tests/TortoiseUITests/__Snapshots__/`
 
 Rules:
 
 - Never edit files under `__Snapshots__/` by hand.
 - If you intentionally change renderer output or scenario programs, re-record
-  **both** golden sets in the same commit and visually inspect the results:
+  **all** golden sets in the same commit and visually inspect the results:
 
   ```bash
   SNAPSHOT_TESTING_RECORD=all swift test --filter DrawingScenario
   ```
 
 - If you add or change a `TortoiseCommand` — or anything else that affects
-  visible output — add or update a scenario so both renderers stay covered.
+  visible output — add or update a scenario so every renderer stays covered.
 
 The PNG goldens depend on OS-level rendering. The current set was recorded on
 **macOS 26** (Xcode 26); CI compares them on the `xcode-27` runner image
