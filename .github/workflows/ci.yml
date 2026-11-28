@@ -78,9 +78,9 @@ jobs:
         run: swift build -c release
 
   # Package.swift omits the SwiftUI-based TortoiseUI product/targets on Linux,
-  # so plain `swift test` covers TortoiseCore + TortoiseSVG here.
+  # so plain `swift test` covers TortoiseCore + TortoiseSVG + TortoiseGCode here.
   linux:
-    name: Linux (Core + SVG)
+    name: Linux (Core + SVG + G-code)
     runs-on: ubuntu-latest
     container: swift:6.4
     steps:

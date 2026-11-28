@@ -1,5 +1,30 @@
 # Changelog
 
+## 2.3.0
+
+### Added
+- **G-code export for pen plotters** — a new `TortoiseGCode` module (Linux
+  too), beside `TortoiseSVG`. `TortoiseGCode.render(_:options:)` and
+  `Tortoise.gcode(options:)` return G-code that traces the drawing with a pen,
+  configured by `GCodeOptions`:
+  - **Not tied to a firmware.** Pen up/down are raw G-code lines, with
+    `.zAxis(up:down:)` (the default, `G0 Z5` / `G1 Z0`) and
+    `.servo(up:down:dwell:)` (GRBL-style `M3 S…` + `G4 P…`) presets.
+    Extra `preamble` / `postamble` lines go after the fixed header
+    (`G21`, `G90`, pen up) and after the final return to (0, 0)
+  - **Placement.** By default 1 tortoise unit = 1 mm, inset by a 10 mm
+    `margin`. Give a `paper` (width × height in mm) and the drawing is scaled
+    up or down to fill the area inside the margin, centered. The machine is
+    taken to be Y-up with the paper's bottom-left at `paperOrigin`
+  - **Arcs** are split into `G1` segments within 0.1 mm by default
+    (`.linearized(tolerance:)`), or written as `G2`/`G3` with `.native`
+  - Strokes are plotted in program order, keeping the pen down across
+    connected segments. Dots are a pen tap in place. Colors, pen widths, the
+    background and fills are ignored — a plotter holds one pen — and fully
+    transparent strokes and dots are skipped
+  - Separate `drawFeedRate` (default 1000 mm/min) and `travelFeedRate`
+    (default 3000 mm/min); pen-up travel uses `G1`, not `G0`
+
 ## 2.2.0
 
 ### Changed

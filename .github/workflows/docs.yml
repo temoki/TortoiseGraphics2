@@ -33,7 +33,7 @@ jobs:
         run: |
           swift package --allow-writing-to-directory ./.docc-build \
             generate-documentation \
-            --target TortoiseCore --target TortoiseUI --target TortoiseSVG \
+            --target TortoiseCore --target TortoiseUI --target TortoiseSVG --target TortoiseGCode \
             --enable-experimental-combined-documentation \
             --transform-for-static-hosting \
             --hosting-base-path TortoiseGraphics2 \

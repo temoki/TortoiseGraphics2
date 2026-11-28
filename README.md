@@ -60,17 +60,18 @@ straight from the library.
 | **TortoiseCore** | Tortoise API + command stream (`Codable`). Foundation-only; no platform dependencies. |
 | **TortoiseUI** | SwiftUI animated canvas view (`TimelineView` + `Canvas`). |
 | **TortoiseSVG** | Tortoise → static SVG string. No platform dependencies. |
+| **TortoiseGCode** | Tortoise → G-code for pen plotters. No platform dependencies. |
 
 The design follows an event-sourcing pattern: `Tortoise` accumulates
 `[TortoiseCommand]`; rendering is handled by separate, pure-function
-consumers that replay the same stream. This makes SVG export, animation,
-and testing all share a single source of truth.
+consumers that replay the same stream. This makes SVG and G-code export,
+animation, and testing all share a single source of truth.
 
 ## Requirements
 
 - **Swift** 6.4+
 - **Xcode** 27+ (Apple platforms)
-- **Platforms** iOS 26+ · macOS 26+ · visionOS 26+ · Linux (`TortoiseCore` / `TortoiseSVG` only — `TortoiseUI` requires SwiftUI)
+- **Platforms** iOS 26+ · macOS 26+ · visionOS 26+ · Linux (`TortoiseCore` / `TortoiseSVG` / `TortoiseGCode` only — `TortoiseUI` requires SwiftUI)
 
 ## Installation
 
@@ -91,14 +92,15 @@ targets: [
             .product(name: "TortoiseCore", package: "TortoiseGraphics2"),
             .product(name: "TortoiseUI",   package: "TortoiseGraphics2"),
             .product(name: "TortoiseSVG",  package: "TortoiseGraphics2"),
+            .product(name: "TortoiseGCode", package: "TortoiseGraphics2"),
         ]
     ),
 ]
 ```
 
 Import only what you need — `TortoiseCore` alone is sufficient if you're
-writing your own renderer. `TortoiseUI` and `TortoiseSVG` re-export
-`TortoiseCore`, so importing either one already gives you `Tortoise` and the
+writing your own renderer. `TortoiseUI`, `TortoiseSVG` and `TortoiseGCode`
+re-export `TortoiseCore`, so importing any one of them already gives you `Tortoise` and the
 rest of the core types.
 
 ## Usage
@@ -171,6 +173,29 @@ try svg.write(to: URL(filePath: "square.svg"), atomically: true, encoding: .utf8
 By default the `viewBox` is cropped to the drawing's bounding box. Pass
 `fit: false` (`🐢.svg(fit: false)`) to keep the full logical `canvasSize`
 as the `viewBox` instead.
+
+### G-code export (pen plotters)
+
+```swift
+import TortoiseGCode
+
+// Actual size: 1 tortoise unit = 1 mm, with a 10 mm margin,
+// for a plotter that raises the pen on the Z axis (G0 Z5 / G1 Z0).
+let gcode = 🐢.gcode()
+
+// Scaled to fill an A4 sheet, for a GRBL drawing machine with a servo pen.
+let a4 = 🐢.gcode(options: .init(
+    paper: .init(width: 210, height: 297),
+    pen: .servo(up: 90, down: 30)
+))
+```
+
+The pen traces lines, arcs, and dots in program order, lifting only between
+disconnected runs. A plotter holds one pen, so colors, pen widths, the
+background, and fills are ignored. Pen-up/down lines, feed rates, margins,
+the paper's position on the bed, and extra start/end lines are all set
+through `GCodeOptions`; arcs are split into `G1` segments by default, or
+written as `G2`/`G3` with `arcs: .native`.
 
 ### Command serialization
 
@@ -294,12 +319,14 @@ Tortoise API calls
       ▼
 [TortoiseCommand]  ── pure value stream ──▶  TortoiseUI  (SwiftUI animation)
   (Sendable)                           ──▶  TortoiseSVG (static SVG export)
+                                       ──▶  TortoiseGCode (pen plotter G-code)
                                        ──▶  your own renderer
 ```
 
 `CommandPlayer.play(commands:)` converts `[TortoiseCommand]` into
 `[PlaybackFrame]` — a snapshot of tortoise state after each command. Both
-`TortoiseUI` and `TortoiseSVG` build on top of this pure function.
+`TortoiseUI`, `TortoiseSVG`, and `TortoiseGCode` build on top of this pure
+function.
 
 ## Credits
 
