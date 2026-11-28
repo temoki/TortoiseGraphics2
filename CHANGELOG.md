@@ -25,6 +25,16 @@
   - Separate `drawFeedRate` (default 1000 mm/min) and `travelFeedRate`
     (default 3000 mm/min); pen-up travel uses `G1`, not `G0`
 
+### Fixed
+- **TortoiseSVG drew arcs on the wrong side of their chord** (#56). The
+  sweep-flag of every `A` command was inverted, so any arc short of a full
+  circle — half circles included — bent the opposite way from `TortoiseCanvas`
+  and from the tortoise's own path (`circle(radius: 40, extent: 180)` heading
+  north bulged down instead of up). Endpoints were always right, and full
+  circles looked right because both halves flipped. SVG exported by earlier
+  versions with partial arcs should be regenerated; the `waves` gallery image
+  is
+
 ## 2.2.0
 
 ### Changed

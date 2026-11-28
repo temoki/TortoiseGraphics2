@@ -78,7 +78,7 @@ Tortoise API → [TortoiseCommand] → CommandPlayer.play() → [PlaybackFrame]
 - **SVG / screen space**: top-left origin, Y-down.
 - **Transform** (tortoise → SVG): `svg_x = w/2 + tortoise_x`, `svg_y = h/2 - tortoise_y`
 - **G-code / machine space**: millimetres, origin at the paper's bottom-left (`paperOrigin`), Y-up — the same orientation as tortoise space, so a positive (CCW) arc sweep is `G3` and a negative one `G2`.
-- **Arc sweep-flag in SVG**: tortoise CCW (positive sweep) = CW in SVG (Y-flipped) = `sweep-flag 1`.
+- **Arc sweep-flag in SVG**: tortoise CCW (positive sweep) = `sweep-flag 0`. The Y flip is a reflection, so it reverses the sense of rotation: increasing tortoise angles become *decreasing* SVG angles, and SVG's flag 1 means increasing. This was once written (and implemented) as flag 1, which drew every arc on the wrong side of its chord while full circles still looked right (#56). String goldens record such a mistake faithfully, so `TortoiseSVGTests` decodes each `A` command the way an SVG renderer does and checks its midpoint against `ArcStroke` — keep that test when touching arc output.
 
 ## Instant Mode
 
