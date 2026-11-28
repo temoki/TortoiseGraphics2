@@ -32,8 +32,9 @@
   and from the tortoise's own path (`circle(radius: 40, extent: 180)` heading
   north bulged down instead of up). Endpoints were always right, and full
   circles looked right because both halves flipped. SVG exported by earlier
-  versions with partial arcs should be regenerated; the `waves` gallery image
-  is
+  versions with partial arcs should be regenerated. The `waves` gallery image
+  has been regenerated with the corrected direction, so it now starts with a
+  trough, as the Xcode preview always has
 
 ## 2.2.0
 
