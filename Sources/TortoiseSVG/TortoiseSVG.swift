@@ -184,6 +184,10 @@ private struct SVGBuilder {
             #"stroke="\#(color(arc.color))" stroke-width="\#(n(arc.width))" fill="none" stroke-linecap="round""#
 
         let startRad = arc.startAngle * .pi / 180
+        // The Y flip into SVG space is a reflection, so it reverses the sense of
+        // rotation: a counterclockwise (positive) tortoise sweep runs toward
+        // *decreasing* SVG angles, which is sweep-flag 0 (#56).
+        let sf = arc.sweep >= 0 ? 0 : 1
 
         if absSwep >= 360 {
             // Full circle: split into two 180° arcs because SVG A can't share start==end
@@ -191,7 +195,6 @@ private struct SVGBuilder {
             let sy = cy - r * sin(startRad)
             let mx = cx - r * cos(startRad)
             let my = cy + r * sin(startRad)
-            let sf = arc.sweep >= 0 ? 1 : 0
             let d =
                 "M \(n(sx)),\(n(sy)) A \(n(r)),\(n(r)) 0 0,\(sf) \(n(mx)),\(n(my)) A \(n(r)),\(n(r)) 0 0,\(sf) \(n(sx)),\(n(sy))"
             return #"  <path d="\#(d)" \#(strokeAttrs)/>"#
@@ -203,7 +206,6 @@ private struct SVGBuilder {
         let ex = cx + r * cos(endRad)
         let ey = cy - r * sin(endRad)
         let largeArc = absSwep > 180 ? 1 : 0
-        let sf = arc.sweep >= 0 ? 1 : 0
         let d = "M \(n(sx)),\(n(sy)) A \(n(r)),\(n(r)) 0 \(largeArc),\(sf) \(n(ex)),\(n(ey))"
         return #"  <path d="\#(d)" \#(strokeAttrs)/>"#
     }

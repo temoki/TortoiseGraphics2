@@ -7,6 +7,6 @@
   <line x1="282.29" y1="173.26" x2="149.14" y2="130" stroke="#ff8000" stroke-width="2" stroke-linecap="round"/>
   <line x1="149.14" y1="130" x2="282.29" y2="86.74" stroke="#ff8000" stroke-width="2" stroke-linecap="round"/>
   <line x1="282.29" y1="86.74" x2="200" y2="200" stroke="#ff8000" stroke-width="2" stroke-linecap="round"/>
-  <path d="M 100,320 A 40,40 0 0,1 20,320 A 40,40 0 0,1 100,320" stroke="#0000ff" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <path d="M 100,320 A 40,40 0 0,0 20,320 A 40,40 0 0,0 100,320" stroke="#0000ff" stroke-width="2" fill="none" stroke-linecap="round"/>
   <circle cx="320" cy="320" r="8" fill="#ff0000"/>
 </svg>

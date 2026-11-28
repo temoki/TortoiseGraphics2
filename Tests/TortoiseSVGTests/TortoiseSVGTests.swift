@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 import TortoiseCore
 
@@ -129,6 +130,47 @@ struct TortoiseSVGTests {
         #expect(out.contains("0 0,"))
     }
 
+    /// Arcs the sweep direction must be right for: both senses, both radius
+    /// signs, under and over 180°, the exact half circle, and the full circle.
+    static let arcCases: [(radius: Double, extent: Double)] = [
+        (40, 90), (40, -120), (40, 180), (40, -180), (40, 270),
+        (-40, 90), (-40, -120), (-30, 180), (40, 360), (-40, -360),
+    ]
+
+    @Test(
+        "every A segment bends the way the tortoise turned (#56)",
+        arguments: arcCases)
+    func arcBendsTheRightWay(radius: Double, extent: Double) throws {
+        // Start away from the origin and off-axis, so a mirrored arc cannot
+        // coincide with the right one by symmetry.
+        let commands: [TortoiseCommand] = [
+            .penUp, .setPosition(Point(x: 30, y: -20)), .setHeading(30), .penDown,
+            .arc(radius: radius, extent: extent),
+        ]
+        let arc = try #require(CommandPlayer.play(commands: commands).last?.newArcStroke)
+        let segments = svgArcSegments(TortoiseSVG.render(commands: commands, canvasSize: canvas400))
+        let pieces = abs(arc.sweep) >= 360 ? 2 : 1
+        try #require(segments.count == pieces)
+
+        for (index, segment) in segments.enumerated() {
+            // Midpoint of this piece as the tortoise defines it.
+            let pieceSweep =
+                (abs(arc.sweep) >= 360 ? (arc.sweep > 0 ? 360 : -360) : arc.sweep)
+                / Double(pieces)
+            let angle = (arc.startAngle + pieceSweep * (Double(index) + 0.5)) * .pi / 180
+            let expected = Point(
+                x: 200 + arc.center.x + arc.radius * cos(angle),
+                y: 200 - (arc.center.y + arc.radius * sin(angle)))
+            let actual = segment.midpoint
+            // A mirrored arc misses by about the diameter (60–80 here). The
+            // slack is for exact half circles, where the 2-decimal endpoints
+            // leave the chord a hair off 2r and the decoded center moves ~0.3.
+            #expect(
+                actual.distance(to: expected) < 1,
+                "piece \(index): SVG midpoint \(actual), tortoise midpoint \(expected)")
+        }
+    }
+
     @Test("arc path carries pen color and width")
     func arcStyle() {
         let out = svg(.penColor(.red), .penWidth(2), .arc(radius: 50, extent: 90))
@@ -215,4 +257,69 @@ struct TortoiseSVGTests {
         let out = svg(.penColor(halfRed), .forward(100))
         #expect(out.contains("rgba(255,0,0,0.5)"))
     }
+}
+
+// MARK: - SVG arc decoding
+
+/// One `A` command of a path, with the point it starts from.
+private struct SVGArcSegment {
+    let from: Point
+    let radius: Double
+    let largeArc: Bool
+    let sweep: Bool
+    let to: Point
+
+    /// The point halfway along the arc, in SVG coordinates, found by
+    /// converting the endpoint form to the center form as an SVG renderer
+    /// does (SVG 1.1 §F.6.5, with rx = ry and no rotation). Independent of
+    /// `TortoiseSVG`'s own math, so it can catch a wrong flag.
+    var midpoint: Point {
+        let hx = (from.x - to.x) / 2
+        let hy = (from.y - to.y) / 2
+        let half2 = hx * hx + hy * hy
+        let r = max(radius, half2.squareRoot())
+        var k = ((r * r - half2) / half2).squareRoot()
+        if largeArc == sweep { k = -k }
+        let cx = k * hy + (from.x + to.x) / 2
+        let cy = -k * hx + (from.y + to.y) / 2
+        let a1 = atan2(from.y - cy, from.x - cx)
+        var delta = atan2(to.y - cy, to.x - cx) - a1
+        if sweep && delta < 0 { delta += 2 * .pi }
+        if !sweep && delta > 0 { delta -= 2 * .pi }
+        let mid = a1 + delta / 2
+        return Point(x: cx + r * cos(mid), y: cy + r * sin(mid))
+    }
+}
+
+/// Every `A` command in the document's paths, each with its start point.
+private func svgArcSegments(_ svg: String) -> [SVGArcSegment] {
+    var segments: [SVGArcSegment] = []
+    for line in svg.split(separator: "\n") {
+        guard let start = line.range(of: "d=\""),
+            let end = line[start.upperBound...].firstIndex(of: "\"")
+        else { continue }
+        let tokens = line[start.upperBound..<end]
+            .replacingOccurrences(of: ",", with: " ")
+            .split(separator: " ")
+        var current = Point.zero
+        var i = 0
+        while i < tokens.count {
+            switch tokens[i] {
+            case "M":
+                current = Point(x: Double(tokens[i + 1])!, y: Double(tokens[i + 2])!)
+                i += 3
+            case "A":
+                let to = Point(x: Double(tokens[i + 6])!, y: Double(tokens[i + 7])!)
+                segments.append(
+                    SVGArcSegment(
+                        from: current, radius: Double(tokens[i + 1])!,
+                        largeArc: tokens[i + 4] == "1", sweep: tokens[i + 5] == "1", to: to))
+                current = to
+                i += 8
+            default:
+                i += 1
+            }
+        }
+    }
+    return segments
 }

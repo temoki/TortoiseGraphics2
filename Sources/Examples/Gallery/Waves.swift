@@ -3,7 +3,7 @@ import TortoiseUI
 
 /// A wave built from half-circle arcs: flipping the sign of the radius
 /// flips which side the arc bends to (see `circle(radius:extent:)`),
-/// so alternating signs traces crests and troughs.
+/// so alternating signs traces troughs and crests.
 enum Waves {
     @MainActor
     static func draw(_ 🐢: Tortoise) {
@@ -16,7 +16,7 @@ enum Waves {
         🐢.penDown()
         for i in 0..<6 {
             🐢.penColor = i.isMultiple(of: 2) ? .blue : .cyan
-            // Crest, trough, crest, … — only the radius sign changes.
+            // Trough, crest, trough, … — only the radius sign changes.
             🐢.circle(radius: i.isMultiple(of: 2) ? 30 : -30, extent: 180)
         }
     }
