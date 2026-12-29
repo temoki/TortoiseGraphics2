@@ -51,7 +51,7 @@ seek, and speed control, with the executing block highlighted), a code
 pane shows the equivalent Swift program, and drawings export as SVG
 straight from the library.
 
-<a href="https://github.com/temoki/TortoiseBlocks"><img src="https://raw.githubusercontent.com/temoki/TortoiseBlocks/main/docs/Screenshot.png" width="640" alt="TortoiseBlocks on macOS"></a>
+<a href="https://tortoiseblocks.hiraku.space"><img src="https://tortoiseblocks.hiraku.space/shots/ipad-en-2.png" width="640" alt="TortoiseBlocks on iPadOS"></a>
 
 ## Modules
 
